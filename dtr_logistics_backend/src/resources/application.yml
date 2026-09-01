@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: dtr_logistics_backend
+  profiles:
+    active: dev
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:259200000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:2592000000}
+
+otp:
+  expiration-seconds: ${OTP_EXPIRATION_SECONDS:60}
+  max-resends: ${OTP_MAX_RESENDS:3}
+  resend-window-minutes: ${OTP_RESEND_WINDOW_MINUTES:30}
+  max-attempts: ${OTP_MAX_ATTEMPTS:5}
+  length: ${OTP_LENGTH:6}
+  verification-session-hours: ${OTP_VERIFICATION_SESSION_HOURS:24}
+aws:
+  region: ${AWS_REGION:ap-south-1}
+
+  ses:
+    from-email: ${AWS_SES_FROM_EMAIL}
+
+  sns:
+    sms-sender-id: ${AWS_SNS_SMS_SENDER_ID:DTRLOG}
