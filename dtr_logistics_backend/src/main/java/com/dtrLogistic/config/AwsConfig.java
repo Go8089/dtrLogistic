@@ -4,31 +4,34 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.sesv2.SesV2Client;
+import software.amazon.awssdk.services.ses.SesClient;
 import software.amazon.awssdk.services.sns.SnsClient;
 
 @Configuration
 public class AwsConfig {
 
-    @Value("${aws.region}")
-    private String awsRegion;
-
     @Bean
-    public Region awsRegion() {
-        return Region.of(awsRegion);
+    public Region awsRegion(
+            @Value("${aws.region}") String region
+    ) {
+        return Region.of(region);
     }
 
     @Bean
-    public SesV2Client sesV2Client(Region region) {
-        return SesV2Client.builder()
-                .region(region)
+    public SesClient sesClient(
+            Region awsRegion
+    ) {
+        return SesClient.builder()
+                .region(awsRegion)
                 .build();
     }
 
     @Bean
-    public SnsClient snsClient(Region region) {
+    public SnsClient snsClient(
+            Region awsRegion
+    ) {
         return SnsClient.builder()
-                .region(region)
+                .region(awsRegion)
                 .build();
     }
 }

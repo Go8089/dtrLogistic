@@ -10,4 +10,5 @@ public interface OtpDeliveryService {
             OtpChannel channel,
             String otp
     );
+
 }

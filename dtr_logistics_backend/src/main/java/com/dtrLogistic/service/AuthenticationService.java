@@ -7,7 +7,6 @@ import com.dtrLogistic.exception.AccountNotVerifiedException;
 import com.dtrLogistic.repository.UserRepository;
 import com.dtrLogistic.security.JwtService;
 import org.springframework.security.authentication.*;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 @Service

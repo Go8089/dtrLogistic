@@ -157,4 +157,14 @@ public void setResendWindowStartedAt(LocalDateTime now) {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'setResendWindowStartedAt'");
 }
+
+public Object getFirstResendAt() {
+    // TODO Auto-generated method stub
+    throw new UnsupportedOperationException("Unimplemented method 'getFirstResendAt'");
+}
+
+public void setFirstResendAt(Object object) {
+    // TODO Auto-generated method stub
+    throw new UnsupportedOperationException("Unimplemented method 'setFirstResendAt'");
+}
 }

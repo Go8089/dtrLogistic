@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Service
 public class VerificationSessionService {
@@ -73,5 +74,36 @@ public VerificationSession create(
     }
 
     return session;
+}
+
+@Transactional
+public String createRegistrationSession(
+        User user
+) {
+
+    VerificationSession session =
+            new VerificationSession();
+
+    session.setUser(user);
+
+    session.setPurpose(
+            VerificationPurpose.REGISTRATION
+    );
+
+    session.setExpiresAt(
+            LocalDateTime.now()
+                    .plusHours(24)
+    );
+
+    session.setVerificationReference(
+            UUID.randomUUID()
+                    .toString()
+    );
+
+    repository.save(
+            session
+    );
+
+    return session.getVerificationReference();
 }
 }

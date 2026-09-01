@@ -3,7 +3,6 @@ package com.dtrLogistic.controller;
 import com.dtrLogistic.dto.auth.LoginResponse;
 import com.dtrLogistic.dto.auth.RefreshTokenRequest;
 import com.dtrLogistic.entity.AuthSession;
-import com.dtrLogistic.entity.User;
 import com.dtrLogistic.repository.AuthSessionRepository;
 import com.dtrLogistic.security.JwtService;
 import com.dtrLogistic.security.RefreshTokenService;

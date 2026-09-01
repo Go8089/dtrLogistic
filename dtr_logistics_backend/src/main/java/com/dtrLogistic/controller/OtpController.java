@@ -14,34 +14,39 @@ public class OtpController {
 
     private final OtpService otpService;
 
-    public OtpController(OtpService otpService) {
+    public OtpController(
+            OtpService otpService
+    ) {
         this.otpService = otpService;
     }
 
     @PostMapping("/send")
-    public ResponseEntity<OtpResponse> sendOtp(
-            @Valid @RequestBody SendOtpRequest request
+    public ResponseEntity<OtpResponse> send(
+            @Valid @RequestBody
+            SendOtpRequest request
     ) {
 
         return ResponseEntity.ok(
                 otpService.sendOtp(
-                        request.getVerificationReference(),
-                        request.getChannel()
+                        request.verificationReference(),
+                        request.channel()
                 )
         );
     }
 
     @PostMapping("/verify")
-    public ResponseEntity<OtpResponse> verifyOtp(
-            @Valid @RequestBody VerifyOtpRequest request
+    public ResponseEntity<Void> verify(
+            @Valid @RequestBody
+            VerifyOtpRequest request
     ) {
 
-        return ResponseEntity.ok(
-                otpService.verifyOtp(
-                        request.getVerificationReference(),
-                        request.getChannel(),
-                        request.getOtp()
-                )
+        otpService.verifyOtp(
+                request.verificationReference(),
+                request.channel(),
+                request.otp()
         );
+
+        return ResponseEntity.noContent()
+                .build();
     }
 }

@@ -5,10 +5,9 @@ import com.dtrLogistic.entity.User;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.sns.SnsClient;
-//import software.amazon.awssdk.services.sns.model.MessageAttributeValue;
 import software.amazon.awssdk.services.sns.model.PublishRequest;
 
-//import java.util.Map;
+
 
 @Service
 @Profile("aws")

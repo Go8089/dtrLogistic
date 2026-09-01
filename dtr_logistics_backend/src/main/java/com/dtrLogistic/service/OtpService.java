@@ -1,5 +1,6 @@
 package com.dtrLogistic.service;
 
+import com.dtrLogistic.config.OtpProperties;
 import com.dtrLogistic.dto.otp.OtpResponse;
 import com.dtrLogistic.entity.OtpChannel;
 import com.dtrLogistic.entity.OtpPurpose;
@@ -7,6 +8,7 @@ import com.dtrLogistic.entity.OtpVerification;
 import com.dtrLogistic.entity.User;
 import com.dtrLogistic.entity.VerificationPurpose;
 import com.dtrLogistic.entity.VerificationSession;
+import com.dtrLogistic.entity.VerificationStatus;
 import com.dtrLogistic.repository.OtpVerificationRepository;
 import com.dtrLogistic.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +28,7 @@ public class OtpService {
     private final OtpDeliveryService deliveryService;
     private final VerificationSessionService verificationSessionService;
     private final SecureRandom secureRandom = new SecureRandom();
-
+    private final OtpProperties otpProperties;
     @Value("${otp.expiration-seconds:60}")
     private long expirationSeconds;
 
@@ -47,193 +49,248 @@ public class OtpService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             OtpDeliveryService deliveryService,
-            VerificationSessionService verificationSessionService
+            VerificationSessionService verificationSessionService,
+            OtpProperties otpProperties
     ) {
         this.otpRepository = otpRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.deliveryService = deliveryService;
         this.verificationSessionService = verificationSessionService;
+        this.otpProperties = otpProperties;
     }
 
-    @Transactional
+@Transactional
 public OtpResponse sendOtp(
         String verificationReference,
-        OtpChannel channel  
+        OtpChannel channel
 ) {
+
     VerificationSession session =
-        verificationSessionService.getValidSession(
-                verificationReference,
-                VerificationPurpose.REGISTRATION
-        );
-
-User user = session.getUser();
-
-OtpVerification verification =
-        otpRepository
-                .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
-                        session,
-                        channel
-                )
-                .orElseGet(() -> {
-
-                    OtpVerification newOtp =
-                            new OtpVerification();
-
-                    newOtp.setVerificationSession(
-                            session
+            verificationSessionService
+                    .getValidSession(
+                            verificationReference,
+                            VerificationPurpose.REGISTRATION
                     );
 
-                    newOtp.setChannel(channel);
+    User user = session.getUser();
 
-                    return newOtp;
-                });
+    OtpVerification verification =
+            otpRepository
+                    .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
+                            session,
+                            channel
+                    )
+                    .orElse(null);
 
-  String otp = generateOtp();
+    if (verification == null) {
 
-verification.setOtpHash(
-        passwordEncoder.encode(otp)
-);
+        verification =
+                new OtpVerification();
 
-verification.setExpiresAt(
-        LocalDateTime.now()
-                .plusSeconds(expirationSeconds)
-);
+        verification.setVerificationSession(
+                session
+        );
 
-verification.setAttempts(0);
+        verification.setChannel(channel);
 
-verification.setStatus(
-        VerificationStatus.PENDING
-);
+        verification.setResendCount(0);
+    } else {
 
-otpRepository.save(verification);
-deliveryService.sendOtp(
-        user,
-        channel,
-        otp
-);
+        validateResendLimit(
+                verification
+        );
+    }
 
+    String otp =
+            generateOtp();
+
+    verification.setOtpHash(
+            passwordEncoder.encode(otp)
+    );
+
+    verification.setExpiresAt(
+            LocalDateTime.now()
+                    .plusSeconds(
+                            otpProperties
+                                    .getExpirationSeconds()
+                    )
+    );
+
+    verification.setAttempts(0);
+
+    verification.setStatus(
+            VerificationStatus.PENDING
+    );
+
+    if (verification.getFirstResendAt() == null) {
+
+        verification.setFirstResendAt(
+                LocalDateTime.now()
+        );
+
+    } else {
+
+        verification.setResendCount(
+                verification.getResendCount() + 1
+        );
+    }
+try {
+
+    deliveryService.sendOtp(
+            user,
+            channel,
+            otp
+    );
+
+} catch (Exception exception) {
+
+    // Do not leave the OTP as a usable "sent" state.
+    verification.setStatus(
+            VerificationStatus.REVOKED
+    );
 }
+    otpRepository.save(verification);
 
-    @Transactional
-public OtpResponse verifyOtp(
+     throw new IllegalStateException(
+            "Unable to deliver OTP. Please try again."
+    );
+}    
+@Transactional
+public void verifyOtp(
         String verificationReference,
         OtpChannel channel,
         String otp
 ) {
 
     VerificationSession session =
-        verificationSessionService.getValidSession(
-                verificationReference,
-                VerificationPurpose.REGISTRATION
-        );
+            verificationSessionService
+                    .getValidSession(
+                            verificationReference,
+                            VerificationPurpose.REGISTRATION
+                    );
 
-        OtpVerification verification =
-        otpRepository
-                .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
-                        session,
-                        channel
-                )
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "No OTP has been sent"
-                        )
-                );
-
-
-    if (verification.getChannel() != channel) {
-        throw new IllegalArgumentException(
-                "Invalid OTP channel"
-        );
-    }
+    OtpVerification verification =
+            otpRepository
+                    .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
+                            session,
+                            channel
+                    )
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "OTP has not been sent"
+                            )
+                    );
 
     if (verification.getStatus()
-            == com.dtrLogistic.entity.VerificationStatus.VERIFIED) {
+            != VerificationStatus.PENDING) {
 
-        throw new IllegalArgumentException(
-                "OTP has already been verified"
+        throw new IllegalStateException(
+                "OTP is no longer valid"
         );
     }
 
-    LocalDateTime now = LocalDateTime.now();
-
-    if (!now.isBefore(verification.getExpiresAt())) {
+    if (!LocalDateTime.now()
+            .isBefore(verification.getExpiresAt())) {
 
         verification.setStatus(
-                com.dtrLogistic.entity.VerificationStatus.EXPIRED
+                VerificationStatus.EXPIRED
         );
 
         otpRepository.save(verification);
 
-        throw new IllegalArgumentException(
+        throw new IllegalStateException(
                 "OTP has expired"
         );
     }
 
-    if (verification.getAttempts() >= maxAttempts) {
-        throw new IllegalArgumentException(
-                "Maximum OTP verification attempts exceeded"
+    if (verification.getAttempts()
+            >= otpProperties.getMaxAttempts()) {
+
+        verification.setStatus(
+                VerificationStatus.MAX_ATTEMPTS_EXCEEDED
+        );
+
+        otpRepository.save(verification);
+
+        throw new IllegalStateException(
+                "Maximum OTP attempts exceeded"
         );
     }
 
-    boolean valid =
+    boolean matches =
             passwordEncoder.matches(
                     otp,
                     verification.getOtpHash()
             );
 
-    if (!valid) {
+    if (!matches) {
 
         verification.setAttempts(
                 verification.getAttempts() + 1
         );
 
+        if (verification.getAttempts()
+                >= otpProperties.getMaxAttempts()) {
+
+            verification.setStatus(
+                    VerificationStatus
+                            .MAX_ATTEMPTS_EXCEEDED
+            );
+        }
+
         otpRepository.save(verification);
 
-        int remainingAttempts =
-                maxAttempts -
-                        verification.getAttempts();
-
         throw new IllegalArgumentException(
-                "Invalid OTP. Remaining attempts: "
-                        + remainingAttempts
+                "Invalid OTP"
         );
     }
 
-    verification.setVerifiedAt(now);
-
     verification.setStatus(
-            com.dtrLogistic.entity.VerificationStatus.VERIFIED
+            VerificationStatus.VERIFIED
+    );
+
+    verification.setVerifiedAt(
+            LocalDateTime.now()
     );
 
     otpRepository.save(verification);
-    User user = session.getUser();
-    markUserVerified(
-            user,
+
+    markUserChannelVerified(
+            session.getUser(),
             channel
     );
+}   
+ private void activateIfFullyVerified( User user) {
 
-    return new OtpResponse(
-            true,
-            "OTP verified successfully",
-            verification.getVerificationReference(),
-            0,
-            0
-    );
+    if (user.isEmailVerified()
+            || user.isPhoneVerified()) {
+
+        user.setAccountEnabled(true);
+
+        userRepository.save(user);
+    }
 }
-
     private String generateOtp() {
 
-        int minimum = (int) Math.pow(10, otpLength - 1);
-        int maximum = (int) Math.pow(10, otpLength);
+    int max =
+            (int) Math.pow(
+                    10,
+                    otpProperties.getLength()
+            );
 
-        int value =
-                secureRandom.nextInt(
-                        maximum - minimum
-                ) + minimum;
+    int otp =
+            secureRandom.nextInt(
+                    max
+            );
 
-        return String.valueOf(value);
-    }
+    return String.format(
+            "%0" +
+                    otpProperties.getLength()
+                    + "d",
+            otp
+    );
+}
 
     private void checkResendLimit(
             OtpVerification verification,
@@ -326,23 +383,56 @@ public OtpResponse verifyOtp(
         }
     }
 
-    private void markUserVerified(
-            User user,
-            OtpChannel channel,
-            OtpPurpose purpose
-    ) {
+    private void markUserChannelVerified(
+        User user,
+        OtpChannel channel
+) {
 
-        if (purpose == OtpPurpose.REGISTRATION) {
+    if (channel == OtpChannel.EMAIL) {
 
-            if (channel == OtpChannel.EMAIL) {
-                user.setEmailVerified(true);
-            }
+        user.setEmailVerified(true);
 
-            if (channel == OtpChannel.SMS) {
-                user.setPhoneVerified(true);
-            }
+    } else if (channel == OtpChannel.SMS) {
 
-            userRepository.save(user);
-        }
+        user.setPhoneVerified(true);
     }
+
+    userRepository.save(user);
+}
+
+    private void validateResendLimit(
+        OtpVerification verification
+) {
+
+    LocalDateTime now =
+            LocalDateTime.now();
+
+    if (verification.getFirstResendAt() == null) {
+        return;
+    }
+
+    LocalDateTime windowEnd =
+            verification.getFirstResendAt()
+                    .plusMinutes(
+                            otpProperties
+                                    .getResendWindowMinutes()
+                    );
+
+    if (now.isAfter(windowEnd)) {
+
+        verification.setResendCount(0);
+
+        verification.setFirstResendAt(null);
+
+        return;
+    }
+
+    if (verification.getResendCount()
+            >= otpProperties.getMaxResends()) {
+
+        throw new IllegalStateException(
+                "OTP resend limit reached. Please try again later."
+        );
+    }
+}
 }
