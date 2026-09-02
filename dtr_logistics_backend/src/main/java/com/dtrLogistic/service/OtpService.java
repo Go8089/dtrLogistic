@@ -298,11 +298,11 @@ public void verifyOtp(
     ) {
 
         LocalDateTime windowStart =
-                verification.getResendWindowStartedAt();
+                verification.getFirstResendAt();
 
         if (windowStart == null) {
 
-            verification.setResendWindowStartedAt(now);
+            verification.setFirstResendAt(now);
             verification.setResendCount(0);
 
             return;
@@ -319,7 +319,7 @@ public void verifyOtp(
             /*
              * Start a new 30-minute window.
              */
-            verification.setResendWindowStartedAt(now);
+            verification.setFirstResendAt(now);
             verification.setResendCount(0);
 
             return;
