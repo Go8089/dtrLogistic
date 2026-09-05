@@ -40,3 +40,8 @@ aws:
 
   sns:
     sms-sender-id: ${AWS_SNS_SMS_SENDER_ID:DTRLOG}
+payment:
+  gateway:
+    key-id: ${PAYMENT_GATEWAY_KEY_ID}
+    key-secret: ${PAYMENT_GATEWAY_KEY_SECRET}
+    webhook-secret: ${PAYMENT_GATEWAY_WEBHOOK_SECRET}    

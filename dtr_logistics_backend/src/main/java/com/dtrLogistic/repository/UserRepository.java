@@ -20,4 +20,5 @@ public interface UserRepository
     boolean existsByRole(Role role);
 
     boolean existsByPhoneNumber(String phone);
+    Optional<User> findByPhone(String phone);
 }

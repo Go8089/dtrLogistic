@@ -1,5 +1,6 @@
 package com.dtrLogistic.controller;
 
+import com.dtrLogistic.dto.auth.ForgotPasswordOtpRequest;
 import com.dtrLogistic.dto.otp.OtpResponse;
 import com.dtrLogistic.dto.otp.SendOtpRequest;
 import com.dtrLogistic.dto.otp.VerifyOtpRequest;
@@ -49,4 +50,17 @@ public class OtpController {
         return ResponseEntity.noContent()
                 .build();
     }
+
+    @PostMapping("/forgot-password/send-otp")
+public ResponseEntity<OtpResponse> sendForgotPasswordOtp(
+        @Valid @RequestBody ForgotPasswordOtpRequest request) {
+
+    OtpResponse response =
+            otpService.sendForgotPasswordOtp(
+                    request.getResetReference(),
+                    request.getChannel()
+            );
+
+    return ResponseEntity.ok(response);
+}
 }

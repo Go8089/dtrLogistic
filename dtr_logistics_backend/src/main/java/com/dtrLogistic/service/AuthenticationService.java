@@ -2,6 +2,7 @@ package com.dtrLogistic.service;
 
 import com.dtrLogistic.dto.auth.LoginRequest;
 import com.dtrLogistic.dto.auth.LoginResponse;
+import com.dtrLogistic.entity.Role;
 import com.dtrLogistic.entity.User;
 import com.dtrLogistic.exception.AccountNotVerifiedException;
 import com.dtrLogistic.repository.UserRepository;
@@ -66,6 +67,14 @@ public class AuthenticationService {
                                         "Invalid email or password"
                                 )
                         );
+
+                        if (user.getRole() == Role.CUSTOMER
+        && !user.isAccountEnabled()) {
+
+    throw new BadCredentialsException(
+            "Account verification is required"
+    );
+}
 
          if (!user.isEmailVerified()
          && !user.isPhoneVerified()) {

@@ -435,4 +435,136 @@ public void verifyOtp(
         );
     }
 }
+
+@Transactional
+public OtpResponse sendForgotPasswordOtp(
+        String resetReference,
+        OtpChannel channel) {
+
+    User user = forgotPasswordService
+            .getCustomerForReset(resetReference);
+
+    // Reuse your existing OTP generation logic
+    String otp = generateOtp();
+
+    // Reuse your existing BCrypt hashing
+    String otpHash = passwordEncoder.encode(otp);
+
+    OtpVerification verification = new OtpVerification();
+
+    verification.setUser(user);
+    verification.setChannel(channel);
+    verification.setOtpHash(otpHash);
+
+    // 1 minute validity
+    verification.setExpiresAt(
+            LocalDateTime.now().plusSeconds(
+                    otpProperties.getExpirationSeconds()
+            )
+    );
+
+    verification.setAttempts(0);
+    verification.setResendCount(0);
+    verification.setStatus(VerificationStatus.PENDING);
+
+    // Use resetReference to associate this OTP
+    verification.setReferenceId(resetReference);
+
+    otpVerificationRepository.save(verification);
+
+    // Existing AWS SES/SNS delivery
+    deliveryService.sendOtp(
+            user,
+            channel,
+            otp
+    );
+
+    return new OtpResponse(
+            "OTP sent successfully",
+            otpProperties.getExpirationSeconds(),
+            otpProperties.getMaxResends()
+    );
+}
+
+@Transactional
+public void verifyForgotPasswordOtp(
+        String resetReference,
+        OtpChannel channel,
+        String otp) {
+
+    User user = forgotPasswordService
+            .getCustomerForReset(resetReference);
+
+    OtpVerification verification =
+            otpVerificationRepository
+                    .findTopByReferenceIdAndChannelOrderByCreatedAtDesc(
+                            resetReference,
+                            channel
+                    )
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "OTP not found"
+                            ));
+
+    if (!verification.getUser().getId().equals(user.getId())) {
+        throw new IllegalArgumentException("Invalid OTP");
+    }
+
+    if (verification.getStatus() != VerificationStatus.PENDING) {
+        throw new IllegalArgumentException("OTP is no longer valid");
+    }
+
+    if (verification.getExpiresAt()
+            .isBefore(LocalDateTime.now())) {
+
+        verification.setStatus(VerificationStatus.EXPIRED);
+        otpVerificationRepository.save(verification);
+
+        throw new IllegalArgumentException("OTP expired");
+    }
+
+    if (verification.getAttempts()
+            >= otpProperties.getMaxAttempts()) {
+
+        verification.setStatus(
+                VerificationStatus.MAX_ATTEMPTS_EXCEEDED
+        );
+
+        otpVerificationRepository.save(verification);
+
+        throw new IllegalArgumentException(
+                "Maximum OTP attempts exceeded"
+        );
+    }
+
+    verification.setAttempts(
+            verification.getAttempts() + 1
+    );
+
+    if (!passwordEncoder.matches(
+            otp,
+            verification.getOtpHash())) {
+
+        otpVerificationRepository.save(verification);
+
+        throw new IllegalArgumentException(
+                "Invalid OTP"
+        );
+    }
+
+    verification.setStatus(
+            VerificationStatus.VERIFIED
+    );
+
+    verification.setVerifiedAt(
+            LocalDateTime.now()
+    );
+
+    otpVerificationRepository.save(verification);
+
+    // Mark password-reset session as verified
+    forgotPasswordService.markOtpVerified(
+            resetReference
+    );
+}
 }
