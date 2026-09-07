@@ -2,5 +2,7 @@ package com.dtrLogistic.entity;
 
 public enum Role {
     CUSTOMER,
-    ADMIN
+    ADMIN,
+    DRIVER,
+    SUPER_ADMIN
 }

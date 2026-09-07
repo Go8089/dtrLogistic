@@ -47,6 +47,9 @@ public class Quote {
     @Column(name = "pickup_date", nullable = false)
     private LocalDate pickupDate;
 
+    @Column(name = "numberOf_vehicle", nullable = false)
+    private int numberOfVehicle;
+
     /*
      * Admin enters/calculates this later.
      */
@@ -209,5 +212,13 @@ public class Quote {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public int getNumberofVehicle(){
+        return numberOfVehicle;
+    }
+
+    public void setNumberofVehicle(int numberofVehicle){
+        this.numberOfVehicle = numberofVehicle;
     }
 }

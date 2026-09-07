@@ -18,6 +18,7 @@ import com.dtrLogistic.repository.UserRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.json.JSONObject;
@@ -32,17 +33,19 @@ public class PaymentService {
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
     private final PaymentGateway paymentGateway;
-
+    private final ShipmentService shipmentService;
     public PaymentService(
             PaymentRepository paymentRepository,
             BookingRepository bookingRepository,
             UserRepository userRepository,
-            PaymentGateway paymentGateway
+            PaymentGateway paymentGateway,
+            ShipmentService shipmentService
     ) {
         this.paymentRepository = paymentRepository;
         this.bookingRepository = bookingRepository;
         this.userRepository = userRepository;
         this.paymentGateway = paymentGateway;
+        this.shipmentService = shipmentService;
     }
 
     @Transactional
@@ -72,8 +75,7 @@ public class PaymentService {
          * Payment is allowed only after booking creation
          * and before it has been paid.
          */
-        if (booking.getStatus() == BookingStatus.PAYMENT_COMPLETED
-            || booking.getStatus() == BookingStatus.CONFIRMED) {
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
 
         throw new IllegalArgumentException(
                 "Booking has already been paid"
@@ -656,7 +658,7 @@ private void processPaymentCaptured(
      * Payment verified successfully.
      */
     booking.setStatus(
-            BookingStatus.PAYMENT_COMPLETED
+            BookingStatus.CONFIRMED
     );
 
     bookingRepository.save(booking);
@@ -721,6 +723,7 @@ protected PaymentResponse markPaymentSuccessful(
     booking.setStatus(BookingStatus.CONFIRMED);
 
     bookingRepository.save(booking);
+    shipmentService.createForConfirmedBooking(booking.getId());
 
     return toResponse(payment);
 }

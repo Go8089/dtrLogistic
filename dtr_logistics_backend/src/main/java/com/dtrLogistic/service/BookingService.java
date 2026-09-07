@@ -2,9 +2,14 @@ package com.dtrLogistic.service;
 
 import com.dtrLogistic.dto.booking.BookingResponse;
 import com.dtrLogistic.entity.*;
+import com.dtrLogistic.notification.NotificationType;
+import com.dtrLogistic.repository.BookingCancellationRepository;
 import com.dtrLogistic.repository.BookingRepository;
+import com.dtrLogistic.repository.PaymentRepository;
 import com.dtrLogistic.repository.QuoteRepository;
 import com.dtrLogistic.repository.UserRepository;
+import com.dtrLogistic.service.notificationservice.NotificationDeliveryService;
+
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -19,20 +24,23 @@ public class BookingService {
     private final UserRepository userRepository;
     private final BookingCancellationRepository bookingCancellationRepository;
     private final PaymentRepository paymentRepository;
+    private final NotificationDeliveryService notificationDeliveryService;
     public BookingService(
             BookingRepository bookingRepository,
             QuoteRepository quoteRepository,
             UserRepository userRepository,
             BookingCancellationRepository bookingCancellationRepository,
-            PaymentRepository paymentRepository) {
+            PaymentRepository paymentRepository,
+         NotificationDeliveryService notificationDeliveryService) {
 
         this.bookingRepository = bookingRepository;
         this.quoteRepository = quoteRepository;
         this.userRepository = userRepository;
          this.bookingCancellationRepository = bookingCancellationRepository;
-         this.paymentRepository = paymentRepository
+         this.paymentRepository = paymentRepository;
+         this.notificationDeliveryService = notificationDeliveryService;
 }
-    }
+    
 
     @Transactional
     public BookingResponse createBooking(
@@ -111,6 +119,15 @@ public class BookingService {
         Booking savedBooking =
                 bookingRepository.save(booking);
 
+
+        notificationDeliveryService.send(
+        savedBooking.getCustomer(),
+        NotificationType.BOOKING_CREATED,
+        "Booking Created",
+        "Your booking has been created successfully.",
+        "BOOKING",
+        savedBooking.getId()
+);        
         return toResponse(savedBooking);
     }
 
@@ -254,6 +271,15 @@ public BookingResponse cancelBooking(
 
         bookingCancellationRepository.save(cancellation);
     }
+
+    notificationDeliveryService.send(
+        booking.getCustomer(),
+        NotificationType.BOOKING_CANCELLED,
+        "Booking Cancelled",
+        "Your booking has been cancelled.",
+        "BOOKING",
+        booking.getId()
+);
 
     return toResponse(booking);
  }

@@ -1,25 +1,36 @@
-package com.dtrLogistic.service;
+package com.dtrLogistic.service.notificationservice;
 
+import com.dtrLogistic.entity.OtpChannel;
 import com.dtrLogistic.entity.User;
+import com.dtrLogistic.service.OtpDeliveryService;
+
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.PublishRequest;
 
 @Service
-public class AwsSnsOtpDeliveryService {
+@Profile("aws")
+public class SnsOtpDeliveryService implements OtpDeliveryService {
 
     private final SnsClient snsClient;
 
-    public AwsSnsOtpDeliveryService(
-            SnsClient snsClient
-    ) {
+    public SnsOtpDeliveryService(SnsClient snsClient) {
         this.snsClient = snsClient;
     }
 
-    public void send(
+    @Override
+    public void sendOtp(
             User user,
+            OtpChannel channel,
             String otp
     ) {
+
+        if (channel != OtpChannel.SMS) {
+            throw new IllegalArgumentException(
+                    "SNS can only deliver SMS OTPs"
+            );
+        }
 
         if (user.getPhoneNumber() == null ||
                 user.getPhoneNumber().isBlank()) {
@@ -35,9 +46,10 @@ public class AwsSnsOtpDeliveryService {
                 );
 
         String message =
-                "Your DTR Logistics verification code is "
-                        + otp
-                        + ". It expires in 1 minute.";
+                "DTR Logistics OTP: "
+                + otp
+                + ". Valid for 1 minute. "
+                + "Do not share this OTP.";
 
         PublishRequest request =
                 PublishRequest.builder()
@@ -58,7 +70,6 @@ public class AwsSnsOtpDeliveryService {
                         .replaceAll("[\\s()-]", "");
 
         if (value.startsWith("+91")) {
-
             return value;
         }
 
@@ -69,7 +80,6 @@ public class AwsSnsOtpDeliveryService {
         }
 
         if (value.matches("\\d{10}")) {
-
             return "+91" + value;
         }
 
@@ -77,4 +87,24 @@ public class AwsSnsOtpDeliveryService {
                 "Invalid Indian phone number"
         );
     }
+
+    public void sendSms(String phoneNumber, String message) {
+
+    if (phoneNumber == null || phoneNumber.isBlank()) {
+        throw new IllegalArgumentException(
+                "User phone number is not available"
+        );
+    }
+
+    String normalizedPhone =
+            normalizeIndianPhoneNumber(phoneNumber);
+
+    PublishRequest request =
+            PublishRequest.builder()
+                    .phoneNumber(normalizedPhone)
+                    .message(message)
+                    .build();
+
+    snsClient.publish(request);
+}
 }

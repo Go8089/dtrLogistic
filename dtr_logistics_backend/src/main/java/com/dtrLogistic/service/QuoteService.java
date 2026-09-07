@@ -4,13 +4,17 @@ import com.dtrLogistic.dto.quote.CreateQuoteRequest;
 import com.dtrLogistic.dto.quote.QuoteResponse;
 import com.dtrLogistic.entity.Quote;
 import com.dtrLogistic.entity.QuoteStatus;
+import com.dtrLogistic.entity.Role;
 import com.dtrLogistic.entity.User;
 import com.dtrLogistic.repository.QuoteRepository;
 import com.dtrLogistic.repository.UserRepository;
+import com.dtrLogistic.service.notificationservice.NotificationDeliveryService;
+import com.dtrLogistic.notification.NotificationType;
 import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -20,13 +24,15 @@ public class QuoteService {
 
     private final QuoteRepository quoteRepository;
     private final UserRepository userRepository;
-
+    private final NotificationDeliveryService notificationDeliveryService;
     public QuoteService(
             QuoteRepository quoteRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+        NotificationDeliveryService notificationDeliveryService) {
 
         this.quoteRepository = quoteRepository;
         this.userRepository = userRepository;
+        this.notificationDeliveryService = notificationDeliveryService;
     }
 
     @Transactional
@@ -78,6 +84,28 @@ public class QuoteService {
 
         Quote savedQuote = quoteRepository.save(quote);
 
+        // Notify customer
+List<User> admins = new ArrayList<>();
+
+admins.addAll(
+        userRepository.findByRoleOrderByCreatedAtDesc(Role.ADMIN)
+);
+
+admins.addAll(
+        userRepository.findByRoleOrderByCreatedAtDesc(Role.SUPER_ADMIN)
+);
+
+for (User admin : admins) {
+
+    notificationDeliveryService.send(
+            admin,
+            NotificationType.QUOTE_CREATED,
+            "New Quote Request",
+            "A new customer quote request has been submitted.",
+            "QUOTE",
+            savedQuote.getId()
+    );
+}
         return toResponse(savedQuote);
     }
 
@@ -118,7 +146,8 @@ public class QuoteService {
                 quote.getStatus(),
                 quote.getValidUntil(),
                 quote.getRejectionReason(),
-                quote.getCreatedAt()
+                quote.getCreatedAt(),
+                quote.getNumberofVehicle()
         );
     }
 
@@ -212,6 +241,15 @@ public QuoteResponse approveQuote(
 
     Quote savedQuote = quoteRepository.save(quote);
 
+    notificationDeliveryService.send(
+        savedQuote.getCustomer(),
+        NotificationType.QUOTE_APPROVED,
+        "Quote Approved",
+        "Your quote has been approved. You can now proceed with your booking.",
+        "QUOTE",
+        savedQuote.getId()
+);
+
     return toResponse(savedQuote);
 }
 
@@ -242,6 +280,17 @@ public QuoteResponse rejectQuote(
     quote.setValidUntil(null);
 
     Quote savedQuote = quoteRepository.save(quote);
+    
+
+    notificationDeliveryService.send(
+        savedQuote.getCustomer(),
+        NotificationType.QUOTE_REJECTED,
+        "Quote Rejected",
+        "Your quote request has been rejected. Please check the rejection reason.",
+        "QUOTE",
+        savedQuote.getId()
+);
+
 
     return toResponse(savedQuote);
 }

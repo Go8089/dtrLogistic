@@ -31,19 +31,9 @@ private String gatewayPaymentId;
 private LocalDateTime paidAt;
 
     public BookingResponse(
-            Long bookingId,
-            Long quoteId,
-            Long customerId,
-            BigDecimal amount,
-            BookingStatus status,
-            LocalDateTime createdAt) {
+           
+           ) {
 
-        this.bookingId = bookingId;
-        this.quoteId = quoteId;
-        this.customerId = customerId;
-        this.amount = amount;
-        this.status = status;
-        this.createdAt = createdAt;
     }
 
     public Long getBookingId() {
@@ -68,5 +58,63 @@ private LocalDateTime paidAt;
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public String getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public void setCancelledBy(String cancelledBy) {
+        this.cancelledBy = cancelledBy;
+    }
+
+    public Boolean getRefundRequired() {
+        return refundRequired;
+    }
+
+
+    public void setRefundRequired(Boolean refundRequired) {
+        this.refundRequired = refundRequired;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
+    }
+
+
+    public void setBookingId(Long bookingId) {
+        this.bookingId = bookingId;
+    }
+
+    public void setQuoteId(Long quoteId) {
+        this.quoteId = quoteId;
+    }
+
+    public void setCustomerId(Long customerId) {
+        this.customerId = customerId;
+    }
+
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
+
+    public void setStatus(BookingStatus status) {
+        this.status = status;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 }

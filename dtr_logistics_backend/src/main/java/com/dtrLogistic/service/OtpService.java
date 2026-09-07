@@ -29,6 +29,8 @@ public class OtpService {
     private final VerificationSessionService verificationSessionService;
     private final SecureRandom secureRandom = new SecureRandom();
     private final OtpProperties otpProperties;
+    private final ForgotPasswordService forgotPasswordService;
+
     @Value("${otp.expiration-seconds:60}")
     private long expirationSeconds;
 
@@ -50,7 +52,8 @@ public class OtpService {
             PasswordEncoder passwordEncoder,
             OtpDeliveryService deliveryService,
             VerificationSessionService verificationSessionService,
-            OtpProperties otpProperties
+            OtpProperties otpProperties,
+            ForgotPasswordService forgotPasswordService
     ) {
         this.otpRepository = otpRepository;
         this.userRepository = userRepository;
@@ -58,6 +61,7 @@ public class OtpService {
         this.deliveryService = deliveryService;
         this.verificationSessionService = verificationSessionService;
         this.otpProperties = otpProperties;
+        this.forgotPasswordService = forgotPasswordService;
     }
 
 @Transactional
@@ -470,7 +474,7 @@ public OtpResponse sendForgotPasswordOtp(
     // Use resetReference to associate this OTP
     verification.setReferenceId(resetReference);
 
-    otpVerificationRepository.save(verification);
+    otpRepository.save(verification);
 
     // Existing AWS SES/SNS delivery
     deliveryService.sendOtp(
@@ -496,8 +500,8 @@ public void verifyForgotPasswordOtp(
             .getCustomerForReset(resetReference);
 
     OtpVerification verification =
-            otpVerificationRepository
-                    .findTopByReferenceIdAndChannelOrderByCreatedAtDesc(
+            otpRepository
+                    .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
                             resetReference,
                             channel
                     )
@@ -518,7 +522,7 @@ public void verifyForgotPasswordOtp(
             .isBefore(LocalDateTime.now())) {
 
         verification.setStatus(VerificationStatus.EXPIRED);
-        otpVerificationRepository.save(verification);
+        otpRepository.save(verification);
 
         throw new IllegalArgumentException("OTP expired");
     }
@@ -530,7 +534,7 @@ public void verifyForgotPasswordOtp(
                 VerificationStatus.MAX_ATTEMPTS_EXCEEDED
         );
 
-        otpVerificationRepository.save(verification);
+        otpRepository.save(verification);
 
         throw new IllegalArgumentException(
                 "Maximum OTP attempts exceeded"
@@ -545,7 +549,7 @@ public void verifyForgotPasswordOtp(
             otp,
             verification.getOtpHash())) {
 
-        otpVerificationRepository.save(verification);
+        otpRepository.save(verification);
 
         throw new IllegalArgumentException(
                 "Invalid OTP"
@@ -560,7 +564,7 @@ public void verifyForgotPasswordOtp(
             LocalDateTime.now()
     );
 
-    otpVerificationRepository.save(verification);
+    otpRepository.save(verification);
 
     // Mark password-reset session as verified
     forgotPasswordService.markOtpVerified(

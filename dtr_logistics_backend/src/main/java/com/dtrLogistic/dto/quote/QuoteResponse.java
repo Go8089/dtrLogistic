@@ -38,6 +38,8 @@ public class QuoteResponse {
 
     private LocalDateTime createdAt;
 
+    private int numberofVehicle;
+
     public QuoteResponse(
             Long quoteId,
             Long customerId,
@@ -53,7 +55,8 @@ public class QuoteResponse {
             QuoteStatus status,
             LocalDateTime validUntil,
             String rejectionReason,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+        int numberofVehicle) {
 
         this.quoteId = quoteId;
         this.customerId = customerId;
@@ -70,6 +73,7 @@ public class QuoteResponse {
         this.validUntil = validUntil;
         this.rejectionReason = rejectionReason;
         this.createdAt = createdAt;
+        this.numberofVehicle = numberofVehicle;
     }
 
     public Long getQuoteId() {
@@ -130,5 +134,13 @@ public class QuoteResponse {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public int getNumberofVehicle(){
+        return numberofVehicle;
+    }
+
+    public void setNumberofVehicle(int numberofVehicle){
+        this.numberofVehicle = numberofVehicle;
     }
 }

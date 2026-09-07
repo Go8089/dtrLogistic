@@ -22,6 +22,10 @@ public class CreateQuoteRequest {
     @DecimalMin(value = "0.01")
     private BigDecimal weight;
 
+    @NotNull 
+    @Size(max = 100)
+    private int numberofVehicle;
+
     @NotBlank
     @Size(max = 100)
     private String vehicleCategory;
@@ -99,5 +103,13 @@ public class CreateQuoteRequest {
 
     public void setPickupDate(LocalDate pickupDate) {
         this.pickupDate = pickupDate;
+    }
+
+    public void setNumberofVehicle(int numberofVehicle){
+        this.numberofVehicle = numberofVehicle;
+    }
+
+    public int getNumberofVehicle(){
+        return numberofVehicle;
     }
 }

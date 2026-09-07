@@ -65,15 +65,20 @@ public class SecurityConfig {
                     .requestMatchers(
                             "/api/admin/**"
                     ).hasRole("ADMIN")
-                     
+                     .requestMatchers("/api/admin/drivers/**").hasRole("ADMIN")
                      .requestMatchers("/api/admin/payments/**").hasRole("ADMIN")
-
+                     .requestMatchers("/api/driver/**").hasRole("DRIVER")
                     .requestMatchers(
                             "/api/customer/**"
                     ).hasRole("CUSTOMER")
-                    
+                    .requestMatchers("/api/customer/tracking/**").hasRole("CUSTOMER")
+                    .requestMatchers("/api/driver/tracking/**").hasRole("DRIVER")
                     .requestMatchers("/api/admin/refunds/**").hasRole("ADMIN")
-
+                    .requestMatchers("/api/customer/shipments/**").authenticated()
+                    .requestMatchers("/api/admin/shipments/**").hasRole("ADMIN")
+                    .requestMatchers("/api/notifications/preferences/**")
+.hasAnyRole("CUSTOMER", "ADMIN", "SUPER_ADMIN", "DRIVER")
+                    .requestMatchers("/api/customer/tracking/**").hasRole("CUSTOMER")
                     .anyRequest()
                     .authenticated()
             )

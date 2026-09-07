@@ -1,23 +1,25 @@
 
-package com.dtrLogistic.service;
+package com.dtrLogistic.service.notificationservice;
 
 import com.dtrLogistic.entity.OtpChannel;
 import com.dtrLogistic.entity.User;
+import com.dtrLogistic.service.OtpDeliveryService;
+
 import org.springframework.stereotype.Service;
 
 @Service
 public class AwsOtpDeliveryService
         implements OtpDeliveryService {
 
-    private final AwsSesOtpDeliveryService
+    private final SesOtpDeliveryService
             sesDeliveryService;
 
-    private final AwsSnsOtpDeliveryService
+    private final SnsOtpDeliveryService
             snsDeliveryService;
 
     public AwsOtpDeliveryService(
-            AwsSesOtpDeliveryService sesDeliveryService,
-            AwsSnsOtpDeliveryService snsDeliveryService
+            SesOtpDeliveryService sesDeliveryService,
+            SnsOtpDeliveryService snsDeliveryService
     ) {
         this.sesDeliveryService =
                 sesDeliveryService;
@@ -36,14 +38,16 @@ public class AwsOtpDeliveryService
         switch (channel) {
 
             case EMAIL ->
-                    sesDeliveryService.send(
+                    sesDeliveryService.sendOtp(
                             user,
+                            channel,
                             otp
                     );
 
             case SMS ->
-                    snsDeliveryService.send(
+                    snsDeliveryService.sendOtp(
                             user,
+                            channel,
                             otp
                     );
 
