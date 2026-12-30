@@ -449,46 +449,100 @@ public OtpResponse sendForgotPasswordOtp(
             .getCustomerForReset(resetReference);
 
     // Reuse your existing OTP generation logic
-    String otp = generateOtp();
+   
 
     // Reuse your existing BCrypt hashing
-    String otpHash = passwordEncoder.encode(otp);
+    
+ VerificationSession session =
+            verificationSessionService
+                    .getValidSession(
+                            resetReference,
+                            VerificationPurpose.REGISTRATION
+                    );
 
-    OtpVerification verification = new OtpVerification();
+     user = session.getUser();
 
-    verification.setUser(user);
-    verification.setChannel(channel);
-    verification.setOtpHash(otpHash);
+    OtpVerification verification =
+            otpRepository
+                    .findTopByVerificationSessionAndChannelOrderByCreatedAtDesc(
+                            session,
+                            channel
+                    )
+                    .orElse(null);
 
-    // 1 minute validity
+    if (verification == null) {
+
+        verification =
+                new OtpVerification();
+
+        verification.setVerificationSession(
+                session
+        );
+
+        verification.setChannel(channel);
+
+        verification.setResendCount(0);
+    } else {
+
+        validateResendLimit(
+                verification
+        );
+    }
+
+    String otp =
+            generateOtp();
+
+    verification.setOtpHash(
+            passwordEncoder.encode(otp)
+    );
+
     verification.setExpiresAt(
-            LocalDateTime.now().plusSeconds(
-                    otpProperties.getExpirationSeconds()
-            )
+            LocalDateTime.now()
+                    .plusSeconds(
+                            otpProperties
+                                    .getExpirationSeconds()
+                    )
     );
 
     verification.setAttempts(0);
-    verification.setResendCount(0);
-    verification.setStatus(VerificationStatus.PENDING);
 
-    // Use resetReference to associate this OTP
-    verification.setReferenceId(resetReference);
+    verification.setStatus(
+            VerificationStatus.PENDING
+    );
 
-    otpRepository.save(verification);
+    if (verification.getFirstResendAt() == null) {
 
-    // Existing AWS SES/SNS delivery
+        verification.setFirstResendAt(
+                LocalDateTime.now()
+        );
+
+    } else {
+
+        verification.setResendCount(
+                verification.getResendCount() + 1
+        );
+    }
+try {
+
     deliveryService.sendOtp(
             user,
             channel,
             otp
     );
 
-    return new OtpResponse(
-            "OTP sent successfully",
-            otpProperties.getExpirationSeconds(),
-            otpProperties.getMaxResends()
+} catch (Exception exception) {
+
+    // Do not leave the OTP as a usable "sent" state.
+    verification.setStatus(
+            VerificationStatus.REVOKED
     );
 }
+    otpRepository.save(verification);
+
+     throw new IllegalStateException(
+            "Unable to deliver OTP. Please try again."
+    );
+}    
 
 @Transactional
 public void verifyForgotPasswordOtp(

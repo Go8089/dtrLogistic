@@ -39,5 +39,15 @@ boolean existsByDriverIdAndStatusIn(
         Long driverId,
         Collection<ShipmentStatus> statuses
 );
+boolean existsByVehicleIdAndIdNotAndStatusIn(
+        Long vehicleId,
+        Long shipmentId,
+        Collection<ShipmentStatus> statuses
+);
 
+boolean existsByDriverIdAndIdNotAndStatusIn(
+        Long driverId,
+        Long shipmentId,
+        Collection<ShipmentStatus> statuses
+);
 }
